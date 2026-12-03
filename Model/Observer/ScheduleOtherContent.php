@@ -9,6 +9,10 @@ use Magento\Backend\Model\Session as BackendSession;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 
+/**
+ * @deprecated No longer registered for any event: its body was empty, so it only cost an object
+ *             build on every CMS page save and delete
+ */
 class ScheduleOtherContent implements ObserverInterface
 {
     /**

@@ -10,9 +10,9 @@
             </argument>
         </arguments>
     </type>
-    <type name="\Klevu\Content\Helper\Data">
+    <type name="Klevu\Content\Helper\Data">
         <arguments>
-            <argument name="serializer" xsi:type="object">\Magento\Framework\Serialize\Serializer\Serialize</argument>
+            <argument name="serializer" xsi:type="object">Magento\Framework\Serialize\Serializer\Json</argument>
         </arguments>
     </type>
 </config>

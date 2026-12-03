@@ -10,6 +10,7 @@ use Magento\Framework\App\Filesystem\DirectoryList as DirectoryList;
 use Magento\Framework\App\ObjectManager;
 use Magento\Framework\App\State;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
 use Magento\Framework\Filesystem\DriverInterface as FilesystemDriverInterface;
 use Magento\Store\Model\StoreManagerInterface as StoreManagerInterface;
@@ -218,8 +219,12 @@ HELP
                         $syncFailed[] = $rowStoreCode;
                         continue;
                     }
-                    $this->fileDriver->fileOpen($storeLockFile, 'w');
-                    $rowStoreObject = $this->storeInterface->getStore($rowStoreCode);
+                    try {
+                        $rowStoreObject = $this->storeInterface->getStore($rowStoreCode);
+                    } catch (NoSuchEntityException $exception) {
+                        $rowStoreObject = null;
+                    }
+                    // Check the store before creating its lock file, so a skipped store never leaves a stale lock
                     if (!is_object($rowStoreObject)) {
                         $output->writeln(
                             sprintf(
@@ -231,6 +236,7 @@ HELP
                         $syncFailed[] = $rowStoreCode;
                         continue;
                     }
+                    $this->fileDriver->fileOpen($storeLockFile, 'w');
                     $output->writeln('');
                     $output->writeln(
                         sprintf(

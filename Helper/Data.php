@@ -2,6 +2,7 @@
 
 namespace Klevu\Content\Helper;
 
+use Klevu\Content\Model\Config\ExcludedCmsPagesDecoder;
 use Klevu\Logger\Constants as LoggerConstants;
 use Klevu\Search\Helper\Config as ConfigHelper;
 use Klevu\Search\Helper\Data as KlevuSearchHelper;
@@ -58,6 +59,10 @@ class Data extends AbstractHelper
      */
     private $serializer;
     /**
+     * @var ExcludedCmsPagesDecoder
+     */
+    private $excludedCmsPagesDecoder;
+    /**
      * @var array
      */
     protected $_klevu_Content_parameters;
@@ -82,7 +87,8 @@ class Data extends AbstractHelper
         Searchtermtracking $apiActionSearchtermtracking,
         ScopeConfigInterface $appConfigScopeConfigInterface,
         MagentoSearchHelper $catalogSearchHelper,
-        ?SerializerInterface $serializer = null
+        ?SerializerInterface $serializer = null,
+        ?ExcludedCmsPagesDecoder $excludedCmsPagesDecoder = null
     ) {
         $this->_frameworkAppRequestInterface = $frameworkAppRequestInterface;
         $this->_searchHelperConfig = $searchHelperConfig;
@@ -92,6 +98,18 @@ class Data extends AbstractHelper
         $this->_appConfigScopeConfigInterface = $appConfigScopeConfigInterface;
         $this->_catalogSearchHelper = $catalogSearchHelper;
         $this->serializer = $serializer ?: ObjectManager::getInstance()->get(SerializerInterface::class);
+        $this->excludedCmsPagesDecoder = $excludedCmsPagesDecoder
+            ?: ObjectManager::getInstance()->get(ExcludedCmsPagesDecoder::class);
+    }
+
+    /**
+     * @param mixed $value JSON, or PHP serialized as saved by earlier versions
+     *
+     * @return array
+     */
+    private function decodeCmsPagesConfig($value)
+    {
+        return $this->excludedCmsPagesDecoder->decode($value);
     }
 
     /**
@@ -199,8 +217,11 @@ class Data extends AbstractHelper
         $this->_klevu_Cms_Data = $cmsData;
 
         $responseMeta = $this->getKlevuResponse()->getData('meta');
+        $typeOfQuery = (is_array($responseMeta) && isset($responseMeta['typeOfQuery']))
+            ? $responseMeta['typeOfQuery']
+            : '';
         $this->_apiActionSearchtermtracking->execute(
-            $this->getContentSearchTracking(count($this->_klevu_Cms_Data), $responseMeta['typeOfQuery'])
+            $this->getContentSearchTracking(count($this->_klevu_Cms_Data), $typeOfQuery)
         );
         $this->log(
             LoggerConstants::ZEND_LOG_DEBUG,
@@ -267,18 +288,7 @@ class Data extends AbstractHelper
             ScopeInterface::SCOPE_STORE,
             $store
         );
-        if (($excludeCms !== "[]") && !empty($excludeCms)) {
-            if ($this->isJson($excludeCms)) {
-                $values = json_decode($excludeCms, true);
-            } else {
-                $values = $this->serializer->unserialize($excludeCms);
-            }
-            if (is_array($values)) {
-                return $values;
-            }
-        }
-
-        return [];
+        return $this->decodeCmsPagesConfig($excludeCms);
     }
 
     /**
@@ -395,6 +405,14 @@ class Data extends AbstractHelper
     {
         $preparedFilters = [];
         $filterType = $this->_frameworkAppRequestInterface->getParam('cat');
+        // filterResults uses ";;" between filters and ":" between key and value, so a value carrying
+        // either could add filters of its own; also refuse non-strings, control characters and long values
+        if (!is_string($filterType)
+            || strlen($filterType) > 255
+            || preg_match('/[;:\x00-\x1F\x7F]/', $filterType)
+        ) {
+            $filterType = null;
+        }
         if (!empty($filterType)) {
             $preparedFilters['category'] = $filterType;
 
@@ -423,9 +441,7 @@ class Data extends AbstractHelper
             ScopeInterface::SCOPE_STORE,
             $store
         );
-        $cmsMap = $this->serializer->unserialize($excludedCmsPages);
-
-        return (is_array($cmsMap)) ? $cmsMap : [];
+        return $this->decodeCmsPagesConfig($excludedCmsPages);
     }
 
     /**
