@@ -93,8 +93,11 @@ class KlevuContentActions extends DataObject
             }
             $or_where[] = sprintf("(%s)", $connection->quoteInto("k.product_id = ?", $data[$i]['page_id']));
         }
-        $select->where(implode(" OR ", $or_where));
-        $connection->query($select->deleteFromSelect("k"));
+        // Klevu may skip every record: an empty OR list would produce "AND ()", invalid SQL
+        if ($or_where) {
+            $select->where(implode(" OR ", $or_where));
+            $connection->query($select->deleteFromSelect("k"));
+        }
         $skipped_count = count($skipped_record_ids);
         if ($skipped_count > 0) {
             return sprintf(
@@ -140,14 +143,17 @@ class KlevuContentActions extends DataObject
                 $connection->quoteInto("type = ?", "pages")
             );
         }
-        $where = sprintf(
-            "(%s) AND (%s)",
-            $connection->quoteInto("store_id = ?", $this->getStore()->getId()),
-            implode(" OR ", $where)
-        );
-        $connection->update($this->_frameworkModelResource->getTableName('klevu_product_sync'), [
-            'last_synced_at' => $this->_searchHelperCompat->now(),
-        ], $where);
+        // Klevu may skip every record: an empty OR list would produce "AND ()", invalid SQL
+        if ($where) {
+            $where = sprintf(
+                "(%s) AND (%s)",
+                $connection->quoteInto("store_id = ?", $this->getStore()->getId()),
+                implode(" OR ", $where)
+            );
+            $connection->update($this->_frameworkModelResource->getTableName('klevu_product_sync'), [
+                'last_synced_at' => $this->_searchHelperCompat->now(),
+            ], $where);
+        }
         $skipped_count = count($skipped_record_ids);
         if ($skipped_count > 0) {
             return sprintf(
@@ -194,20 +200,23 @@ class KlevuContentActions extends DataObject
         }
 
         if (!empty($data)) {
-            foreach ($data as $key => $value) {
-                $write = $this->_frameworkModelResource->getConnection("core_write");
-                $query = "replace into " . $this->_frameworkModelResource->getTableName('klevu_product_sync')
-                    . "(product_id, parent_id, store_id, last_synced_at, type) values "
-                    . "(:product_id, :parent_id, :store_id, :last_synced_at, :type)";
-                $binds = [
+            $rows = [];
+            foreach ($data as $value) {
+                $rows[] = [
                     'product_id' => $value[0],
                     'parent_id' => $value[1],
                     'store_id' => $value[2],
                     'last_synced_at' => $value[3],
                     'type' => 'pages',
                 ];
-                $write->query($query, $binds);
             }
+            // Same effect as the previous REPLACE per page on the
+            // (product_id, parent_id, store_id, type) unique key, in one query
+            $this->_frameworkModelResource->getConnection("core_write")->insertOnDuplicate(
+                $this->_frameworkModelResource->getTableName('klevu_product_sync'),
+                $rows,
+                ['last_synced_at']
+            );
         }
 
         $skipped_count = count($skipped_record_ids);

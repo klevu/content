@@ -125,7 +125,7 @@ class Index extends Template
      */
     public function getCatalogSearchURL()
     {
-        return $this->getUrl('catalogsearch/result/') . "?q=" . $this->getEscapedQueryText();
+        return $this->getUrl('catalogsearch/result/', ['_query' => ['q' => $this->getRawQueryText()]]);
     }
 
     /**
@@ -135,6 +135,19 @@ class Index extends Template
      */
     public function getContentSearchURL()
     {
-        return $this->getUrl('content/search') . "?q=" . $this->getEscapedQueryText();
+        return $this->getUrl('content/search', ['_query' => ['q' => $this->getRawQueryText()]]);
+    }
+
+    /**
+     * The search term as typed, for building URLs: the URL builder encodes it.
+     * getEscapedQueryText() is HTML-escaped and so produced broken links for terms with &, #, + or spaces
+     *
+     * @return string
+     */
+    private function getRawQueryText()
+    {
+        $query = $this->_context->getRequest()->getParam('q');
+
+        return is_string($query) ? $query : '';
     }
 }

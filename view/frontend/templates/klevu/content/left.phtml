@@ -6,31 +6,35 @@
  */
 ?>
 <?php $contentFilters = $block->getContentFilters();
+$filterOptions = $contentFilters['category']['options'] ?? [];
 $queryParam = $block->getQueryParam(); ?>
-<?php if (count($contentFilters)> 0): ?>
+<?php if (count($filterOptions) > 0): ?>
 <div class="col-left-first">
    <div class="block block-layered-nav">
     <div class="block-content toggle-content">
          <dl id="narrow-by-list">
-            <dt class="odd"><?php /* @escapeNotVerified */ echo __("Type"); ?></dt>
+            <dt class="odd"><?= $block->escapeHtml(__('Type')) ?></dt>
             <dd class="odd">
                <ol>
-                    <?php foreach ($contentFilters["category"]["options"] as $key => $value): ?>
-                    <?php $url_content = $block->getUrl('content/search', ["q" => $queryParam]); ?> 
-					<?php $label = $value["label"]; ?>					
+                    <?php $url_content = $block->getUrl('content/search', ['q' => $queryParam]); ?>
+                    <?php foreach ($filterOptions as $value): ?>
+                    <?php $label = (string)($value['label'] ?? ''); ?>
+                    <?php $filterUrl = $block->getUrl(
+                        'content/search',
+                        ['q' => $queryParam, '_query' => ['cat' => strtolower($label)]]
+                    ); ?>
                     <li class="kuFilterSelect">
-                        <a href="<?php /* @escapeNotVerified */ echo $url_content."?cat=".strtolower($block->escapeHtml($label));?>" class="kuFilterLbl">
-                            <?php echo $block->escapeHtml($label); ?><span class="count"> (<?php /* @escapeNotVerified */ echo $value["count"]; ?>)</span>
-                            
+                        <a href="<?= $block->escapeUrl($filterUrl) ?>" class="kuFilterLbl">
+                            <?= $block->escapeHtml($label) ?><span class="count"> (<?= $block->escapeHtml((string)($value['count'] ?? '')) ?>)</span>
                         </a>
-                        <?php if ($value["selected"]=="true") { ?>
-                              <a href="<?php /* @escapeNotVerified */ echo $url_content;?>" class="kuFilterClose">X</a>
-                        <?php } ?>
+                        <?php if (($value['selected'] ?? '') == 'true') : ?>
+                              <a href="<?= $block->escapeUrl($url_content) ?>" class="kuFilterClose">X</a>
+                        <?php endif; ?>
                     </li>
                     <div class="kuClrFilterBoth"></div>
-					<?php endforeach; ?>              
+                    <?php endforeach; ?>
                </ol>
-            </dd>             
+            </dd>
          </dl>
       </div>
    </div>
