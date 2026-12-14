@@ -499,16 +499,14 @@ class MagentoContentActions extends AbstractModel
      */
     public function markCMSRecordIntoQueue($stores = null)
     {
-        $whereType = $this->_frameworkModelResource->getConnection('core_write')
-            ->quoteInto('type = ?', 'pages');
-        $where = sprintf(" %s", $whereType);
+        $connection = $this->_frameworkModelResource->getConnection('core_write');
+        $where = sprintf(" %s", $connection->quoteInto('type = ?', 'pages'));
         if ($stores !== null) {
-            if (is_array($stores)) {
-                $storeIds = implode(',', $stores);
-            } else {
-                $storeIds = (int)$stores;
+            $storeIds = array_map('intval', is_array($stores) ? array_values($stores) : [$stores]);
+            if (!$storeIds) {
+                return $this;
             }
-            $where .= sprintf(" AND `store_id` IN(%s)", $storeIds);
+            $where .= ' AND ' . $connection->quoteInto('`store_id` IN (?)', $storeIds);
         }
 
         $this->_frameworkModelResource->getConnection("core_write")->update(
